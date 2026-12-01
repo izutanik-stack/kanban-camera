@@ -51,6 +51,20 @@ input:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-vis
 .tpl button[aria-pressed=true]{background:var(--board);color:var(--chalk)}
 .tpl button[aria-pressed=true]::before{content:"✓ "}
 .tpl button{min-height:44px;min-width:64px;padding:0 14px;border:1px solid var(--board);background:var(--bg);color:var(--ink);border-radius:99px;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+#builder{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+.bh{font-size:18px;margin:0 0 4px}
+.trade{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px;background:var(--bg)}
+.trade .th{display:flex;gap:8px;align-items:center}
+.trade .th input{font-weight:700}
+.trade .rm{flex:none;min-width:64px;min-height:44px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;font:inherit;font-size:14px;cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.chips button{min-height:44px;padding:0 12px;border:1px solid var(--board);background:var(--card);color:var(--ink);border-radius:99px;font:inherit;font-size:15px;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--board);color:var(--chalk)}
+.chips button[aria-pressed=true]::before{content:"✓ "}
+.addp{display:flex;gap:8px;margin-top:8px}
+.addp button{flex:none;min-width:72px;min-height:44px;border:1px solid var(--board);background:var(--card);color:var(--ink);border-radius:8px;font:inherit;font-weight:700;cursor:pointer}
+.edl{margin-top:10px}
+.shots .rm2{display:block;font-size:13px;color:var(--sub)}
 .prog{font-size:14px;color:var(--sub);margin:4px 0 0}
 .hint{font-size:13px;color:var(--sub);margin:4px 0 0}
 .msg{font-size:14px;color:var(--sub);margin-top:8px;min-height:1.2em}
@@ -83,6 +97,19 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 #mv p{margin:0;font-size:15px;color:#f5c400;text-align:center}
 .shots .mthumb{display:flex;align-items:center;gap:10px;margin:6px 0 0 46px;padding:4px 12px 4px 4px;min-height:52px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
 .shots .mthumb img{width:72px;height:48px;object-fit:cover;border-radius:6px;display:block}
+#rv{position:absolute;inset:0;z-index:5;background:#000;display:flex;flex-direction:column}
+#rvBox{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px}
+#rvBox canvas{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
+#rvSide{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;padding:10px 12px max(12px,env(safe-area-inset-bottom))}
+#rvMsg{flex-basis:100%;margin:0;text-align:center;font-size:17px;font-weight:700}
+#rvMsg.ng{color:#ffd23f}#rvMsg.okm{color:#8ee6a8}
+#rvSide .cbtn{flex:1;max-width:220px;min-height:60px;font-size:19px}
+#rvSide .ok{background:var(--yel);color:#1b1b1b;border-color:var(--yel)}
+#rvSide .ok.warn{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.5)}
+@media(orientation:landscape){#rv{flex-direction:row}#rvSide{flex-direction:column;width:200px;flex-wrap:nowrap;padding:12px max(12px,env(safe-area-inset-right)) 12px 12px}#rvSide .cbtn{width:100%;flex:none}}
+body.worker .adv,body.worker #pvSec{display:none!important}
+body:not(.worker) .wtip{display:none}
+body.worker main{grid-template-columns:minmax(0,1fr);max-width:720px}
 #rotate{position:absolute;inset:0;background:rgba(0,0,0,.72);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;font-size:15px;pointer-events:none}
 #rotate b{font-size:22px}
 #rotate .ph{width:46px;height:78px;border:4px solid #fff;border-radius:10px;margin-bottom:8px}
@@ -105,7 +132,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 <body>
 <header><h1>工事看板 撮影</h1><span class="mode" id="modeTag">看板を作る</span></header>
 <main>
-  <section>
+  <section id="pvSec">
     <div class="boardwrap"><canvas id="preview" width="900" height="600" aria-label="工事看板のプレビュー"></canvas></div>
     <p class="note" style="margin-top:10px">この看板が写真の隅に入ります。</p>
   </section>
@@ -117,33 +144,41 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
       <p class="note">入力して「共有リンクを作る」を押し、LINEで職人さんに送ってください。</p>
       <button class="btn ghost" id="sample" type="button" style="margin-top:0">見本の現場を読み込む</button>
       <form id="f" autocomplete="off">
-        <label for="koji">工事名</label><input type="text" id="koji" maxlength="60">
-        <div class="row">
-          <div><label for="kosyu">工種</label><input type="text" id="kosyu" maxlength="30"></div>
-          <div><label for="sokuten">場所・測点</label><input type="text" id="sokuten" maxlength="30"></div>
+        <label for="koji">現場名</label><input type="text" id="koji" maxlength="60" placeholder="例：○○ビル 2階テナント内装改修工事">
+        <label for="basho">場所（郵便番号・住所）</label><input type="text" id="basho" maxlength="70" placeholder="例：〒810-0001 福岡市中央区天神1-1-1">
+        <div id="single">
+          <div class="row">
+            <div><label for="kosyu">工事種類</label><input type="text" id="kosyu" maxlength="30"></div>
+            <div><label for="sekou">工事業者名</label><input type="text" id="sekou" maxlength="30"></div>
+          </div>
+          <div class="row">
+            <div><label for="heya">撮影箇所</label><input type="text" id="heya" maxlength="30"></div>
+            <div><label for="naiyo">撮影内容</label><input type="text" id="naiyo" maxlength="40"></div>
+          </div>
         </div>
-        <div class="row">
-          <div><label for="date">日付</label><input type="date" id="date"></div>
-          <div><label for="sekou">施工者</label><input type="text" id="sekou" maxlength="30"></div>
-        </div>
-        <label for="biko">備考（撮影内容など）</label><textarea id="biko" maxlength="80"></textarea>
-        <div id="listArea">
-        <label>工事項目を選ぶ（複数選べます）</label>
-        <div class="tpl" id="tpl">
-          <button type="button" data-t="解体" aria-pressed="false">解体</button><button type="button" data-t="軽鉄" aria-pressed="false">軽鉄</button><button type="button" data-t="塗装" aria-pressed="false">塗装</button><button type="button" data-t="表装" aria-pressed="false">表装</button>
-        </div>
-        <label for="list">撮ってほしい写真のリスト（1行に1枚）</label>
-        <textarea id="list" rows="6" maxlength="2000" placeholder="上の工事項目を選ぶと、撮影リストが入ります。手で書き足すこともできます。"></textarea>
-        <p class="hint">「工種 / 撮影内容」と書くと、黒板の工種も切り替わります。「※」のあとに撮り方のメモを書けます（黒板には入りません）。見本写真のリンク（https://〜）も※のあとに貼れます。</p>
+        <label for="date">日付</label><input type="date" id="date">
+        <div id="listArea" hidden>
+        <textarea id="list" hidden></textarea>
         </div>
         <label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="today" checked style="width:20px;height:20px"> 日付は撮影した日にする</label>
       </form>
+      <div id="builder">
+        <h3 class="bh">必要写真のリスト</h3>
+        <p class="note" style="margin:0 0 8px">工事種類を選ぶと、ふつう必要な写真が入ります。業者名・撮影箇所を入れて、要らない写真は外してください。</p>
+        <div class="tpl" id="addKind" aria-label="工事種類を追加"></div>
+        <div id="trades"></div>
+        <p class="prog" id="bCount"></p>
+      </div>
       <button class="btn pri" id="mkLink" type="button">共有リンクを作る</button>
       <div id="share" hidden>
         <div class="linkbox" id="linkText"></div>
         <button class="btn yel" id="copy" type="button">リンクをコピー</button>
         <a class="btn ghost" id="lineBtn" href="#" target="_blank" rel="noopener">LINEで送る</a>
         <div class="msg" id="shareMsg"></div>
+        <details class="edl"><summary>あとで直すための編集用リンク（自分用）</summary>
+          <p class="hint">このリンクを開くと、この内容の看板づくり画面になります。職人さんには送らないでください。</p>
+          <button class="btn ghost" id="copyEdit" type="button">編集用リンクをコピー</button>
+        </details>
       </div>
       <button class="btn ghost" id="selfShoot" type="button">自分でこの看板で撮る</button>
     </div>
@@ -151,21 +186,22 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
     <!-- 撮影モード -->
     <div id="shooter" class="panel" hidden>
       <h2 id="shootTitle">看板入りで写真を撮る</h2>
-      <ol class="steps">
+      <ol class="steps adv">
         <li>工事項目と撮る写真を選んで「カメラで撮る」（スマホは横向き）</li>
         <li>看板入りの写真ができたら長押しで保存（または保存ボタン）</li>
         <li>LINEで依頼した人に送る</li>
       </ol>
       <div id="shotBox" hidden>
-        <div id="kfBox"><label>工事項目</label><div class="seg" id="kf"></div></div>
-        <label>撮る写真を選ぶ</label>
+        <div id="kfBox"><label>工事の種類</label><div class="seg" id="kf"></div></div>
         <p class="prog" id="prog"></p>
-        <p class="note" id="pickKind" hidden style="margin:6px 0 0">上の工事項目を選ぶと、撮る写真が出てきます。</p>
+        <p class="note" id="pickKind" hidden style="margin:6px 0 0">工事の種類を選んでください。</p>
+        <p class="note wtip">撮る写真を押すとカメラが開きます。スマホは横向きで。</p>
         <ul class="shots" id="shots"></ul>
       </div>
       <button class="btn pri" id="openCam" type="button" style="margin-top:16px">カメラで撮る</button>
       <input type="file" id="cam" accept="image/*" capture="environment" hidden>
       <p class="msg" id="camMsg" role="alert" style="color:#c0392b;font-weight:700"></p>
+      <div class="adv">
       <p class="hint">写真はスマホを横にして撮ります。カメラ画面で黒板を指で動かせます。2本指で広げると大きさが変わります。</p>
       <label>看板の位置</label>
       <div class="seg" id="pos">
@@ -180,6 +216,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
         <button type="button" data-v="0.36" aria-pressed="true">中</button>
         <button type="button" data-v="0.46" aria-pressed="false">大</button>
       </div>
+      </div>
       <div id="result">
         <label>できた写真（長押しで保存できます）</label>
         <img id="out" alt="看板入りの写真">
@@ -187,7 +224,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
         <button class="btn yel" id="save" type="button" hidden>写真を保存</button>
         <div class="msg" id="saveMsg"></div>
       </div>
-      <details>
+      <details class="adv">
         <summary>看板の内容を直す</summary>
         <div id="editHost"></div>
       </details>
@@ -208,6 +245,14 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
     <button class="cbtn" id="camNext" type="button" aria-label="次の写真">▶</button>
   </div>
   <div id="view"><video id="vid" playsinline muted autoplay></video><div id="stage"><canvas id="bd"></canvas></div><div id="camtip">黒板は指で動かせます</div><div id="rotate" hidden><div class="ph"></div><b>スマホを横にしてください</b><span>写真は横向きで撮ります</span></div></div>
+  <div id="rv" hidden>
+    <div id="rvBox"></div>
+    <div id="rvSide">
+      <p id="rvMsg"></p>
+      <button class="cbtn" id="rvRetake" type="button">撮り直す</button>
+      <button class="cbtn ok" id="rvOk" type="button">これでOK</button>
+    </div>
+  </div>
   <div id="cambar">
     <button class="cbtn" id="camClose" type="button">戻る</button>
     <button id="shutter" type="button" aria-label="撮影"></button>
@@ -217,19 +262,23 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 <script>
 {
 const ARTIFACT_URL = "https://claude.ai/artifact/11CGYTe8oJFwyXhFeNBeUB";
-const FIELDS = ["koji","kosyu","sokuten","date","sekou","biko"];
-const LABELS = {koji:"工事名",kosyu:"工種",sokuten:"場所・測点",date:"日付",sekou:"施工者",biko:"備考"};
+const FIELDS = ["koji","basho","kosyu","heya","naiyo","sekou","date"];
+const LABELS = {koji:"工事名",basho:"場所",kosyu:"工事種類",heya:"撮影箇所",naiyo:"撮影内容",sekou:"工事業者",date:"日付"};
+const KEYS = {koji:"j",basho:"b",kosyu:"s",heya:"h",naiyo:"n",sekou:"g",date:"d"};
+const LEGACY = {ko4:"koji",ko5:"kosyu",so7:"basho",se5:"sekou",bi4:"naiyo",da4:"date"};
 const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2,"0");
 const todayISO = () => { const d=new Date(); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); };
 const jpDate = iso => { if(!iso) return ""; const [y,m,d]=iso.split("-"); return y+"年"+Number(m)+"月"+Number(d)+"日"; };
 
-let board = {koji:"",kosyu:"",sokuten:"",date:todayISO(),sekou:"",biko:"",today:true};
+let board = {koji:"",basho:"",kosyu:"",heya:"",naiyo:"",sekou:"",date:todayISO(),today:true};
+let trades = [];
+let base = {};
 let lastPhoto = null, outBlob = null;
 /* 黒板の位置：corner（四隅）か、x,y（左上の割合）。s は大きさ */
 const place = {corner:"bl", x:0, y:0, s:0.36};
 let aspect = 0.5;
-let filt = null, shotList = [], cur = -1, done = {}, boardKey = "", baseKosyu = "", baseBiko = "";
+let filt = null, shotList = [], cur = -1, done = {}, boardKey = "";
 
 /* ---- 共有用：看板の内容を英数字だけの文字列にする（base32） ---- */
 const B32 = "abcdefghijklmnopqrstuvwxyz234567";
@@ -270,16 +319,47 @@ function dec(s){
   for(const ch of s.slice(1)){ val=(val<<5)|B32.indexOf(ch); bits+=5; if(bits>=8){ bytes.push((val>>>(bits-8))&255); bits-=8; } val&=(1<<bits)-1; }
   try{ const o=JSON.parse(new TextDecoder().decode(new Uint8Array(bytes))); return (o&&typeof o==="object")?o:null; }catch(e){ return null; }
 }
-function compact(){ const o={}; for(const k of FIELDS){ if(board[k]) o[k.slice(0,2)+k.length]=String(board[k]); } o.t=board.today?1:0; if(shotList.length) o.li=shotList.map(x=>x.raw); return o; }
-function expand(o){ const b={today:!!o.t}; for(const k of FIELDS){ const v=o[k.slice(0,2)+k.length]; b[k]=typeof v==="string"?v.slice(0,80):""; } if(b.today||!b.date) b.date=todayISO(); b.li=Array.isArray(o.li)?o.li.filter(x=>typeof x==="string").slice(0,40):[]; return b; }
+function compact(){
+  const o={v:2}; for(const k of FIELDS){ if(board[k]) o[KEYS[k]]=String(board[k]); } o.t=board.today?1:0;
+  if(trades.length) o.tr=trades.map(t=>[t.k,t.g,t.r,t.p.filter(x=>x.on).map(x=>x.m?[x.n,x.m]:x.n)]);
+  return o;
+}
+function expand(o){
+  const b={today:!!o.t};
+  for(const k of FIELDS){ const v = o.v===2 ? o[KEYS[k]] : o[Object.keys(LEGACY).find(x=>LEGACY[x]===k)]; b[k]=typeof v==="string"?v.slice(0,80):""; }
+  if(b.today||!b.date) b.date=todayISO();
+  b.li=Array.isArray(o.li)?o.li.filter(x=>typeof x==="string").slice(0,60):[];
+  b.tr=[];
+  if(Array.isArray(o.tr)) for(const t of o.tr.slice(0,12)){
+    if(!Array.isArray(t)) continue;
+    const st=v=>typeof v==="string"?v.slice(0,40):"";
+    const ps=Array.isArray(t[3])?t[3].slice(0,20).map(x=>Array.isArray(x)?{n:st(x[0]),m:st(x[1]),on:true}:{n:st(x),m:"",on:true}).filter(x=>x.n):[];
+    b.tr.push({k:st(t[0]),g:st(t[1]),r:st(t[2]),p:ps});
+  }
+  return b;
+}
+/* 工事種類 → 撮影箇所 → 写真 の順で撮影リストを作る */
+function tradesToShots(){
+  const out=[];
+  for(const t of trades){
+    const rooms = t.r ? t.r.split(/[、,，]+/).map(x=>x.trim()).filter(Boolean) : [""];
+    for(const r of rooms) for(const p of t.p) if(p.on && out.length<80) out.push({k:t.k, g:t.g, r, n:p.n, memo:p.m||"", url:"", raw:[t.k,t.g,r,p.n].join("/")});
+  }
+  return out;
+}
 function parseList(lines){
   return lines.map(l=>String(l).trim().slice(0,200)).filter(Boolean).slice(0,40).map(raw=>{
     let l=raw, memo="", url="";
     const mi=l.search(/[※＊*]/);
     if(mi>=0){ memo=l.slice(mi+1).trim(); l=l.slice(0,mi).trim(); }
     const um=memo.match(/https:\/\/\S+/); if(um){ url=um[0]; memo=memo.replace(um[0],"").trim(); }
-    const m=l.match(/^(.+?)\s*[\/／｜|]\s*(.+)$/);
-    const o = m ? {k:m[1].slice(0,30), n:m[2].slice(0,80)} : {k:"", n:(l||memo||"写真").slice(0,80)};
+    const seg=l.split(/\s*[\/／｜|]\s*/);
+    let o;
+    if(seg.length>=4) o={k:seg[0],g:seg[1],r:seg[2],n:seg.slice(3).join(" ")};
+    else if(seg.length===3) o={k:seg[0],g:"",r:seg[1],n:seg[2]};
+    else if(seg.length===2) o={k:seg[0],g:"",r:"",n:seg[1]};
+    else o={k:"",g:"",r:"",n:(l||memo||"写真")};
+    for(const f of ["k","g","r"]) o[f]=o[f].slice(0,30); o.n=o.n.slice(0,80);
     o.memo=memo.slice(0,100); o.url=url; o.raw=raw; return o;
   });
 }
@@ -298,7 +378,7 @@ function renderShots(){
   ["", ...kinds].forEach(k=>{
     const b=document.createElement("button"); b.type="button"; b.dataset.k=k; b.setAttribute("aria-pressed", String(k===filt));
     const tot=shotList.filter(x=>!k||x.k===k).length, dn=shotList.filter((x,i)=>(!k||x.k===k)&&done[i]).length;
-    b.textContent=(k||"すべて")+` ${dn}/${tot}`; kf.appendChild(b);
+    b.textContent=(k ? k.replace(/工事$/,"") : "すべて")+` ${dn}/${tot}`; kf.appendChild(b);
   });
   const ul=$("shots"); ul.textContent="";
   shotList.forEach((x,i)=>{
@@ -308,7 +388,8 @@ function renderShots(){
     const b=document.createElement("button"); b.type="button"; b.dataset.i=i; b.setAttribute("aria-pressed", String(i===cur));
     const ck=document.createElement("span"); ck.className="ck"; ck.textContent=done[i]?"✓":String(i+1);
     const tx=document.createElement("span"); tx.textContent=x.n;
-    if(x.k){ const ks=document.createElement("span"); ks.className="ks"; ks.textContent=x.k; tx.appendChild(ks); }
+    const sub=[filt?"":x.k, x.r].filter(Boolean).join("　");
+    if(sub){ const ks=document.createElement("span"); ks.className="ks"; ks.textContent=sub; tx.appendChild(ks); }
     if(x.memo){ const mm=document.createElement("span"); mm.className="memo"; mm.textContent="撮り方："+x.memo; tx.appendChild(mm); }
     b.append(ck,tx); li.appendChild(b);
     const mi = mihonFor(x);
@@ -323,26 +404,27 @@ function renderShots(){
 }
 function visible(){ return shotList.map((x,i)=>i).filter(i=>!filt||shotList[i].k===filt); }
 function camReady(){
-  const need = shotList.length>0 && cur<0;
+  $("openCam").hidden = shotList.length>0 && cur<0;
+  const need = false;
   $("openCam").disabled = need;
   $("openCam").textContent = need ? (filt===null ? "工事項目を選んでください" : "撮る写真を選んでください") : "カメラで撮る";
 }
 $("kf").addEventListener("click", e=>{
   const b=e.target.closest("button"); if(!b) return;
   filt=b.dataset.k;
-  if(cur>=0 && filt && shotList[cur].k!==filt){ cur=-1; board.kosyu=baseKosyu; board.biko=baseBiko; fillForm(); drawPreview(); measure(); }
+  if(cur>=0 && filt && shotList[cur].k!==filt){ cur=-1; Object.assign(board, base); fillForm(); drawPreview(); measure(); }
   renderShots(); camReady();
 });
 function pickShot(i){
   cur=i; const x=shotList[i];
-  board.kosyu = x.k || baseKosyu; board.biko = x.n;
+  board.kosyu = x.k || base.kosyu; board.sekou = x.g || base.sekou; board.heya = x.r || base.heya; board.naiyo = x.n;
   fillForm(); drawPreview(); measure(); renderShots(); camReady(); lastPhoto=null;
   $("result").style.display="none";
 }
 
 /* ---- 黒板の描画 ---- */
 function rows(){
-  return FIELDS.map(k=>[LABELS[k], k==="date"?jpDate(board.today?todayISO():board.date):(board[k]||"")]);
+  return FIELDS.filter(k=>k!=="heya"||board.heya).map(k=>[LABELS[k], k==="date"?jpDate(board.today?todayISO():board.date):(board[k]||"")]);
 }
 function wrap(ctx, text, maxW){
   const lines=[]; let cur="";
@@ -398,8 +480,10 @@ async function compose(file){
     $("camMsg").textContent="";
     const c=document.createElement("canvas"); c.width=W; c.height=H;
     const ctx=c.getContext("2d"); ctx.drawImage(img,0,0,W,H);
+    const q=quality(c);
     stampBoard(ctx, W, H);
     await finish(c);
+    if(q.dark||q.blur) $("saveMsg").textContent = q.dark ? "暗すぎるようです。撮り直しをおすすめします。" : "ブレているかもしれません。撮り直しをおすすめします。";
   } catch(e){
     $("saveMsg").textContent="写真を読み込めませんでした。もう一度撮ってください。";
   } finally { URL.revokeObjectURL(url); }
@@ -442,7 +526,7 @@ function seg(id, set){
     set(b.dataset.v); if(lastPhoto) compose(lastPhoto);
   });
 }
-$("shots").addEventListener("click", e=>{ const b=e.target.closest("button"); if(b) pickShot(Number(b.dataset.i)); });
+$("shots").addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; pickShot(Number(b.dataset.i)); openCam(); });
 seg("pos", v=>{ place.corner=v; }); seg("size", v=>{ place.s=Number(v); });
 
 /* ---- カメラ画面（黒板を重ねて、指で動かす） ---- */
@@ -460,6 +544,7 @@ async function openCam(){
   layout();
 }
 function closeCam(){
+  $("rv").hidden=true;
   if(stream){ for(const t of stream.getTracks()) t.stop(); } stream=null; vid.srcObject=null;
   $("camui").hidden=true; document.body.style.overflow="";
 }
@@ -484,7 +569,7 @@ function camLabel(){
   const has = shotList.length>0;
   $("camPrev").style.visibility = $("camNext").style.visibility = has ? "visible" : "hidden";
   $("camMihon").hidden = !(has && mihonFor(shotList[cur]));
-  const lbl=$("camLbl"); lbl.textContent = has ? `${shotList[cur].k?shotList[cur].k+"："+"":""}${shotList[cur].n}（${visible().indexOf(cur)+1}/${visible().length}）` : (board.biko || board.koji || "撮影");
+  const lbl=$("camLbl"); lbl.textContent = has ? `${[shotList[cur].k, shotList[cur].r].filter(Boolean).join(" ")}　${shotList[cur].n}（${visible().indexOf(cur)+1}/${visible().length}）` : (board.naiyo || board.koji || "撮影");
   const sm=document.createElement("small"); sm.textContent = has ? ((shotList[cur].memo ? "撮り方："+shotList[cur].memo+"　" : "") + (done[cur] ? "撮影済み" : "未撮影")) : ""; lbl.appendChild(sm);
 }
 function stepShot(d){ if(!shotList.length) return; const v=visible(); if(!v.length) return; const p=Math.max(0,v.indexOf(cur)); const n=v[(p+d+v.length)%v.length]; pickShot(n); measure(); camLabel(); drawOverlay(); }
@@ -543,10 +628,42 @@ $("shutter").addEventListener("click", async ()=>{
   const k=Math.min(1, 3000/Math.max(vw,vh)), W=Math.round(vw*k), H=Math.round(vh*k);
   const c=document.createElement("canvas"); c.width=W; c.height=H;
   const ctx=c.getContext("2d"); ctx.drawImage(vid,0,0,W,H);
+  const q = quality(c);
   stampBoard(ctx, W, H);
-  lastPhoto=null; closeCam();
-  await finish(c);
+  lastPhoto=null;
+  showReview(c, q);
 });
+let rvCanvas=null;
+function showReview(c, q){
+  rvCanvas=c; const box=$("rvBox"); box.textContent=""; box.appendChild(c);
+  const m=$("rvMsg"), ok=$("rvOk");
+  if(q.dark){ m.textContent="暗すぎます。明るくして撮り直してください"; m.className="ng"; }
+  else if(q.blur){ m.textContent="ブレているかもしれません。撮り直してください"; m.className="ng"; }
+  else { m.textContent="きれいに撮れています"; m.className="okm"; }
+  const bad = q.dark||q.blur;
+  ok.classList.toggle("warn", bad); ok.textContent = bad ? "このまま使う" : "これでOK";
+  $("rv").hidden=false; (bad? $("rvRetake") : ok).focus();
+}
+$("rvRetake").addEventListener("click", ()=>{ $("rv").hidden=true; rvCanvas=null; });
+$("rvOk").addEventListener("click", async ()=>{ const c=rvCanvas; $("rv").hidden=true; rvCanvas=null; closeCam(); if(c) await finish(c); });
+/* ブレ・暗さの簡易チェック（黒板を入れる前の写真で判定） */
+function quality(src){
+  const w=720, h=Math.round(src.height*w/src.width);
+  const t=document.createElement("canvas"); t.width=w; t.height=h;
+  const x=t.getContext("2d",{willReadFrequently:true}); x.drawImage(src,0,0,w,h);
+  const d=x.getImageData(0,0,w,h).data, g=new Float32Array(w*h);
+  let sum=0; for(let i=0,j=0;i<d.length;i+=4,j++){ const v=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2]; g[j]=v; sum+=v; }
+  const mean=sum/(w*h);
+  /* くっきりした輪郭の強さ（上位0.2%）でブレを判定 */
+  const hist=new Uint32Array(256); let n=0;
+  for(let yy=1;yy<h-1;yy++) for(let xx=1;xx<w-1;xx++){
+    const i=yy*w+xx, L=Math.min(255, Math.abs(4*g[i]-g[i-1]-g[i+1]-g[i-w]-g[i+w]));
+    hist[L|0]++; n++;
+  }
+  let acc=0, edge=0; for(let v=255;v>=0;v--){ acc+=hist[v]; if(acc>=n*0.002){ edge=v; break; } }
+  return {mean, edge, dark: mean<40, blur: edge<BLUR_TH};
+}
+const BLUR_TH = 28;
 
 /* ---- 保存 ---- */
 let downloads = null;
@@ -555,7 +672,8 @@ if(IN_CLAUDE){ window.claude.use("downloads").then(d=>{ downloads=d; if(d) $("sa
 else { $("save").hidden=false; }
 function fileName(){
   const d=new Date();
-  const item = cur>=0 ? "_"+String(cur+1).padStart(2,"0")+"_"+shotList[cur].n.slice(0,20) : "";
+  const x = cur>=0 ? shotList[cur] : null;
+  const item = x ? "_"+String(cur+1).padStart(2,"0")+"_"+[x.k,x.r,x.n].filter(Boolean).join("_").slice(0,40) : "";
   const name = `${(board.koji||"工事写真").slice(0,20)}${item}_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.jpg`;
   return name;
 }
@@ -586,72 +704,107 @@ const MIHON = {
 function mihonFor(x){ if(!x) return ""; const f = MIHON[(x.k?x.k+"/":"")+x.n] || MIHON[x.n]; return f ? "mihon/"+f : ""; }
 function openMihon(i){
   const x=shotList[i], src=mihonFor(x); if(!src) return;
-  $("mvImg").src=src; $("mvTitle").textContent=(x.k?x.k+"："+"":"")+x.n+" の見本"; $("mvMemo").textContent = x.memo ? "撮り方："+x.memo : "";
+  $("mvImg").src=src; $("mvTitle").textContent=[x.k,x.n].filter(Boolean).join("：")+" の見本"; $("mvMemo").textContent = x.memo ? "撮り方："+x.memo : "";
   $("mv").hidden=false; $("mvClose").focus();
 }
 $("mvClose").addEventListener("click", ()=>{ $("mv").hidden=true; });
 $("shots").addEventListener("click", e=>{ const b=e.target.closest(".mthumb"); if(b){ e.stopPropagation(); openMihon(Number(b.dataset.i)); } }, true);
 $("camMihon").addEventListener("click", ()=>openMihon(cur));
-const TPL = {
-  "解体":[
-    "解体 / 解体前 ※解体する範囲全体が入るように引きで",
-    "解体 / 解体中 ※作業の様子と撤去している所が分かるように",
-    "解体 / 解体完了 ※解体前と同じ位置・同じ向きから",
-    "解体 / 屋外 積込み状況 ※トラックの荷台と廃材が入るように"],
-  "軽鉄":[
-    "軽鉄 / 施工前 ※施工する範囲全体を引きで",
-    "軽鉄 / 材料搬入 ※材料の種類と数量が分かるように",
-    "軽鉄 / 施工中 ※スタッドの間隔が分かるようにスケールを当てて",
-    "軽鉄 / 完了 ※施工前と同じ位置から全体を"],
-  "塗装":[
-    "塗装 / 施工前 ※塗る面全体が入るように",
-    "塗装 / 塗装中 手元 ※ローラーや刷毛の手元と塗っている面を近くで",
-    "塗装 / 完了 ※施工前と同じ位置から"],
-  "表装":[
-    "表装 / 施工前 ※仕上げる部屋全体を引きで",
-    "表装 / 材料搬入 ※材料の品番ラベルが読めるように",
-    "表装 / 剥がし中 ※剥がし作業がある場合のみ。既存の仕上げを剥がしている様子",
-    "表装 / クロス 施工中 ※貼っている手元と壁面",
-    "表装 / 床 施工中 ※床材を貼っている様子",
-    "表装 / ソフト幅木 施工中 ※取付け部分を近くで",
-    "表装 / 完了 ※施工前と同じ位置から"]
+/* ---- 工事種類のひな形（写真名称と撮り方メモ） ---- */
+const KINDS = {
+  "解体工事":[["作業前写真","解体する範囲全体が入るように引きで",1],["解体中写真","作業の様子と撤去している所が分かるように",1],["完了写真","作業前と同じ位置・同じ向きから",1],["積込み状況写真","屋外で、トラックの荷台と廃材が入るように",1]],
+  "軽鉄工事":[["作業前写真","施工する範囲全体を引きで",1],["材料写真","材料の種類と数量が分かるように",1],["作業中写真","スタッドの間隔が分かるようにスケールを当てて",1],["完了写真","作業前と同じ位置から全体を",1]],
+  "塗装工事":[["作業前写真","塗る面全体が入るように",1],["材料写真","塗料の缶のラベル（品名・色番号）が読めるように",0],["作業中写真","ローラーや刷毛の手元と塗っている面を近くで",1],["完了写真","作業前と同じ位置から",1]],
+  "内装仕上工事":[["作業前写真","仕上げる部屋全体を引きで",1],["材料写真","材料の品番ラベルが読めるように",1],["剥がし中写真","既存の仕上げを剥がしている様子",0],["クロス施工中写真","貼っている手元と壁面",1],["床施工中写真","床材を貼っている様子",1],["ソフト幅木施工中写真","取付け部分を近くで",1],["完了写真","作業前と同じ位置から",1]],
+  "その他":[["作業前写真","作業する範囲全体を引きで",1],["材料写真","材料の種類と数量が分かるように",1],["作業中写真","作業の様子が分かるように",1],["完了写真","作業前と同じ位置から",1]]
 };
-function addLines(lines){
-  const t=$("list"); const curLines=t.value.split("\n").map(x=>x.trim()).filter(Boolean);
-  for(const l of lines) if(!curLines.includes(l)) curLines.push(l);
-  t.value=curLines.join("\n"); $("f").dispatchEvent(new Event("input"));
+function newTrade(kind){
+  const ps=(KINDS[kind]||KINDS["その他"]).map(([n,m,on])=>({n,m,on:!!on}));
+  return {k: kind==="その他" ? "" : kind, g:"", r:"", p:ps};
 }
-function hasTpl(t){ const cl=$("list").value.split("\n").map(x=>x.trim()); return TPL[t].every(l=>cl.includes(l)); }
-function syncTpl(){ for(const b of $("tpl").querySelectorAll("button")) b.setAttribute("aria-pressed", String(hasTpl(b.dataset.t))); }
-$("tpl").addEventListener("click", e=>{
-  const b=e.target.closest("button"); if(!b) return; const t=b.dataset.t;
-  if(hasTpl(t)){ const t2=$("list"); t2.value=t2.value.split("\n").filter(l=>!TPL[t].includes(l.trim())).join("\n"); $("f").dispatchEvent(new Event("input")); }
-  else addLines(TPL[t]);
+function el(tag, props, kids){ const e=document.createElement(tag); if(props) for(const k in props){ if(k==="text") e.textContent=props[k]; else if(k==="cls") e.className=props[k]; else e.setAttribute(k, props[k]); } (kids||[]).forEach(c=>e.appendChild(c)); return e; }
+function renderAddKind(){
+  const box=$("addKind"); box.textContent="";
+  Object.keys(KINDS).forEach(k=>{
+    const has = trades.some(t=>t.k===k);
+    box.appendChild(el("button",{type:"button","data-k":k,"aria-pressed":String(has),text:k}));
+  });
+}
+function renderTrades(){
+  const box=$("trades"); box.textContent="";
+  trades.forEach((t,ti)=>{
+    const card=el("div",{cls:"trade","data-ti":ti});
+    const kin=el("input",{type:"text",value:t.k,placeholder:"工事種類（例：設備工事）","data-f":"k","aria-label":"工事種類",maxlength:"30"});
+    card.appendChild(el("div",{cls:"th"},[kin, el("button",{type:"button",cls:"rm","data-act":"rm",text:"外す"})]));
+    card.appendChild(el("label",{text:"工事業者名"})); card.appendChild(el("input",{type:"text",value:t.g,placeholder:"例：リバイブ","data-f":"g",maxlength:"30"}));
+    card.appendChild(el("label",{text:"撮影箇所（必要なときだけ。「、」で区切ると箇所ごとに撮ります）"})); card.appendChild(el("input",{type:"text",value:t.r,placeholder:"例：厨房、客席","data-f":"r",maxlength:"60"}));
+    card.appendChild(el("label",{text:"必要写真"}));
+    const chips=el("div",{cls:"chips"});
+    t.p.forEach((p,pi)=>chips.appendChild(el("button",{type:"button","data-act":"tg","data-pi":pi,"aria-pressed":String(p.on),title:p.m||"",text:p.n})));
+    card.appendChild(chips);
+    const ai=el("input",{type:"text",placeholder:"写真を追加（例：配管写真）","data-f":"newp",maxlength:"30"});
+    card.appendChild(el("div",{cls:"addp"},[ai, el("button",{type:"button","data-act":"addp",text:"追加"})]));
+    box.appendChild(card);
+  });
+  renderAddKind(); builderChanged(false);
+}
+function builderChanged(rerender){
+  shotList = tradesToShots();
+  $("bCount").textContent = trades.length ? `撮影リスト：${shotList.length}枚` + (shotList.length>=80?"（80枚までです）":"") : "工事種類を選んでください（選ばずに看板だけ作ることもできます）";
+  $("single").hidden = trades.length>0;
+  $("share").hidden = true;
+  saveDraft();
+}
+$("addKind").addEventListener("click", e=>{
+  const b=e.target.closest("button"); if(!b) return; const k=b.dataset.k;
+  const i=trades.findIndex(t=>t.k===k);
+  if(i>=0) trades.splice(i,1); else trades.push(newTrade(k));
+  renderTrades();
 });
-$("f").addEventListener("input", syncTpl);
+$("trades").addEventListener("input", e=>{
+  const card=e.target.closest(".trade"); if(!card) return; const t=trades[Number(card.dataset.ti)]; const f=e.target.dataset.f;
+  if(f==="k"||f==="g"||f==="r"){ t[f]=e.target.value.trim(); if(f==="k") renderAddKind(); builderChanged(); }
+});
+$("trades").addEventListener("click", e=>{
+  const b=e.target.closest("button"); if(!b) return; const card=b.closest(".trade"); const ti=Number(card.dataset.ti); const t=trades[ti];
+  const act=b.dataset.act;
+  if(act==="rm"){ trades.splice(ti,1); renderTrades(); }
+  else if(act==="tg"){ const p=t.p[Number(b.dataset.pi)]; p.on=!p.on; b.setAttribute("aria-pressed", String(p.on)); builderChanged(); }
+  else if(act==="addp"){ const inp=card.querySelector('[data-f="newp"]'); const n=inp.value.trim(); if(!n) return; t.p.push({n,m:"",on:true}); renderTrades(); }
+});
+$("trades").addEventListener("keydown", e=>{ if(e.key==="Enter" && e.target.dataset.f==="newp"){ e.preventDefault(); e.target.nextElementSibling.click(); } });
+function saveDraft(){ try{ localStorage.setItem("kanban-draft2", JSON.stringify({board, trades})); }catch(e){} }
 $("sample").addEventListener("click", ()=>{
-  $("koji").value="（仮称）○○ビル 2階テナント内装改修工事"; $("kosyu").value="内装"; $("sokuten").value="2階 事務所";
-  $("sekou").value="いずみ泉谷建設"; $("biko").value=""; $("today").checked=true; $("list").value="";
-  addLines([].concat(TPL["解体"],TPL["軽鉄"],TPL["塗装"],TPL["表装"]));
+  board = Object.assign(board, {koji:"（仮称）○○ビル 2階テナント内装改修工事", basho:"〒810-0001 福岡市中央区天神1-1-1", kosyu:"", heya:"", naiyo:"", sekou:"", today:true});
+  fillForm();
+  trades = [newTrade("解体工事"), newTrade("軽鉄工事"), newTrade("塗装工事"), newTrade("内装仕上工事")];
+  trades[0].g="いずみ泉谷建設"; trades[1].g="いずみ泉谷建設"; trades[2].g="リバイブ"; trades[2].r="厨房、客席"; trades[3].g="いずみ泉谷建設";
+  renderTrades(); readForm();
 });
 
 /* ---- 入力フォーム ---- */
-function readForm(){ for(const k of FIELDS) board[k]=$(k).value.trim(); board.today=$("today").checked; if(!$("maker").hidden){ board.list=$("list").value; shotList=parseList(board.list.split("\n")); } $("date").disabled=board.today; drawPreview(); }
-function fillForm(){ for(const k of FIELDS) $(k).value=board[k]||""; if(typeof board.list==="string") $("list").value=board.list; $("today").checked=board.today; $("date").disabled=board.today; }
-$("f").addEventListener("input", ()=>{ readForm(); $("share").hidden=true; try{ localStorage.setItem("kanban-draft", JSON.stringify(board)); }catch(e){} });
+function readForm(){ for(const k of FIELDS) board[k]=$(k).value.trim(); board.today=$("today").checked; if(!$("maker").hidden) shotList=tradesToShots(); $("date").disabled=board.today; drawPreview(); }
+function fillForm(){ for(const k of FIELDS) $(k).value=board[k]||""; $("today").checked=board.today; $("date").disabled=board.today; }
+$("f").addEventListener("input", ()=>{ readForm(); if(!$("maker").hidden){ $("share").hidden=true; saveDraft(); } });
 $("f").addEventListener("submit", e=>e.preventDefault());
 
 $("mkLink").addEventListener("click", async ()=>{
   readForm();
   if(!board.koji){ $("koji").focus(); $("shareMsg").textContent=""; $("koji").placeholder="工事名を入れてください"; return; }
   const code = await encLink(compact());
-  const base = IN_CLAUDE ? ARTIFACT_URL : (location.protocol==="https:" ? location.origin+location.pathname : "");
-  const link = base ? base+"#"+code : "#"+code;
-  const text = `【撮影のお願い】${board.koji}\n${board.kosyu?board.kosyu+" ":""}${board.sokuten||""}\n${shotList.length?"撮ってほしい写真："+shotList.length+"枚\n":""}下のリンクを開いて${shotList.length?"リストから選んで":""}「カメラで撮る」を押すと、工事看板入りの写真が撮れます。撮った写真はこのLINEに送ってください。\nカメラが動かないときは、右上のメニューから「ブラウザで開く」を選んでください。\n${link}`;
+  const baseUrl = IN_CLAUDE ? ARTIFACT_URL : (location.protocol==="https:" ? location.origin+location.pathname : "");
+  const link = baseUrl ? baseUrl+"#"+code : "#"+code;
+  const kinds=[...new Set(shotList.map(x=>x.k).filter(Boolean))];
+  const text = `【撮影のお願い】${board.koji}\n${board.basho?board.basho+"\n":""}${kinds.length?"工事："+kinds.join("・")+"\n":(board.kosyu?"工事："+board.kosyu+"\n":"")}${shotList.length?"撮ってほしい写真："+shotList.length+"枚\n":""}下のリンクを開いて${shotList.length?"工事種類と写真を選んで":""}「カメラで撮る」を押すと、工事看板入りの写真が撮れます。撮った写真はこのLINEに送ってください。\nカメラが動かないときは、右上のメニューから「ブラウザで開く」を選んでください。\n${link}`;
   $("linkText").textContent = text;
   $("lineBtn").href = "https://line.me/R/share?text="+encodeURIComponent(text);
   $("share").hidden=false; $("shareMsg").textContent="";
   $("copy").dataset.t = text;
+  $("copyEdit").dataset.t = (baseUrl||"")+"#e"+code;
+});
+$("copyEdit").addEventListener("click", async ()=>{
+  try{ await navigator.clipboard.writeText($("copyEdit").dataset.t||""); $("shareMsg").textContent="編集用リンクをコピーしました。"; }
+  catch(e){ $("shareMsg").textContent="コピーできませんでした。"; }
 });
 $("copy").addEventListener("click", async ()=>{
   try{ await navigator.clipboard.writeText($("copy").dataset.t||""); $("shareMsg").textContent="コピーしました。LINEに貼り付けて送ってください。"; }
@@ -667,14 +820,17 @@ function showShooter(fromLink){
   $("maker").hidden=true; $("shooter").hidden=false; $("modeTag").textContent="写真を撮る";
   $("shootTitle").textContent = board.koji ? board.koji : "看板入りで写真を撮る";
   $("backMaker").hidden = fromLink; moveEditor(true);
-  $("listArea").hidden=true;
-  baseKosyu = board.kosyu; baseBiko = board.biko;
-  boardKey = enc(compact()).slice(0,60); loadDone(); cur=-1; renderShots();
+  document.body.classList.toggle("worker", !!fromLink);
+  $("single").hidden=false;
+  base = {kosyu:board.kosyu, sekou:board.sekou, heya:board.heya, naiyo:board.naiyo};
+  boardKey = hashStr(JSON.stringify(compact())); loadDone(); cur=-1;
   filt=null; renderShots(); camReady();
 }
+function hashStr(t){ let h=5381; for(let i=0;i<t.length;i++) h=((h*33)^t.charCodeAt(i))>>>0; return h.toString(36)+t.length; }
 function showMaker(){
-  $("listArea").hidden=false;
-  if(shotList.length){ board.kosyu=baseKosyu; board.biko=baseBiko; fillForm(); drawPreview(); }
+  document.body.classList.remove("worker");
+  if(shotList.length){ Object.assign(board, base); fillForm(); drawPreview(); }
+  $("single").hidden = trades.length>0;
   cur=-1;
   $("maker").hidden=false; $("shooter").hidden=true; $("modeTag").textContent="看板を作る"; moveEditor(false);
 }
@@ -684,14 +840,21 @@ $("f").addEventListener("input", ()=>{ if(!$("shooter").hidden) $("shootTitle").
 
 async function route(){
   const h = location.hash.slice(1);
-  const o = h ? await decLink(h) : null;
-  if(o){ board = expand(o); shotList = parseList(board.li); board.list = board.li.join("\n"); fillForm(); drawPreview(); showShooter(true); return true; }
-  return false;
+  const edit = h.startsWith("e");
+  const o = h ? await decLink(edit ? h.slice(1) : h) : null;
+  if(!o) return false;
+  const b = expand(o);
+  trades = b.tr; delete b.tr;
+  const li = b.li; delete b.li;
+  board = Object.assign(board, b);
+  if(edit){ fillForm(); renderTrades(); readForm(); return true; }
+  shotList = trades.length ? tradesToShots() : parseList(li);
+  fillForm(); drawPreview(); showShooter(true); return true;
 }
 fillForm(); drawPreview();
 route().then(ok=>{ if(ok) return;
-  try{ const s=JSON.parse(localStorage.getItem("kanban-draft")||"null"); if(s&&typeof s==="object"){ board=Object.assign(board,s); board.list=""; } }catch(e){}
-  fillForm(); readForm(); syncTpl();
+  try{ const s=JSON.parse(localStorage.getItem("kanban-draft2")||"null"); if(s&&s.board&&typeof s.board==="object"){ for(const k of FIELDS) if(typeof s.board[k]==="string") board[k]=s.board[k]; board.today=s.board.today!==false; } }catch(e){}
+  fillForm(); renderTrades(); readForm();
 });
 window.addEventListener("hashchange", route);
 if(document.fonts&&document.fonts.load) document.fonts.load('700 34px "Zen Kaku Gothic New"', "工事名日付").then(drawPreview).catch(()=>{});
