@@ -76,6 +76,13 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 #camtip{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:rgba(0,0,0,.6);padding:6px 12px;border-radius:99px;font-size:14px;white-space:nowrap;pointer-events:none}
 #cambar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px max(14px,env(safe-area-inset-bottom));background:rgba(0,0,0,.6)}
 #cambar .grp{display:flex;gap:8px}
+#mv{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.92);color:#fff;display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+#mv .mvhead{display:flex;align-items:center;gap:10px}
+#mv .mvhead b{flex:1;font-size:17px}
+#mv img{flex:1;min-height:0;width:100%;object-fit:contain;margin:10px 0}
+#mv p{margin:0;font-size:15px;color:#f5c400;text-align:center}
+.shots .mthumb{display:flex;align-items:center;gap:10px;margin:6px 0 0 46px;padding:4px 12px 4px 4px;min-height:52px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.shots .mthumb img{width:72px;height:48px;object-fit:cover;border-radius:6px;display:block}
 #rotate{position:absolute;inset:0;background:rgba(0,0,0,.72);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;font-size:15px;pointer-events:none}
 #rotate b{font-size:22px}
 #rotate .ph{width:46px;height:78px;border:4px solid #fff;border-radius:10px;margin-bottom:8px}
@@ -185,10 +192,16 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
     </div>
   </section>
 </main>
+<div id="mv" hidden role="dialog" aria-modal="true" aria-label="見本写真">
+  <div class="mvhead"><b id="mvTitle"></b><button class="cbtn" id="mvClose" type="button">閉じる</button></div>
+  <img id="mvImg" alt="見本写真">
+  <p id="mvMemo"></p>
+</div>
 <div id="camui" hidden>
   <div id="camtop">
     <button class="cbtn" id="camPrev" type="button" aria-label="前の写真">◀</button>
     <div class="lbl" id="camLbl"></div>
+    <button class="cbtn" id="camMihon" type="button" hidden>見本</button>
     <button class="cbtn" id="camNext" type="button" aria-label="次の写真">▶</button>
   </div>
   <div id="view"><video id="vid" playsinline muted autoplay></video><div id="stage"><canvas id="bd"></canvas></div><div id="camtip">黒板は指で動かせます</div><div id="rotate" hidden><div class="ph"></div><b>スマホを横にしてください</b><span>写真は横向きで撮ります</span></div></div>
@@ -291,6 +304,10 @@ function renderShots(){
     if(x.k){ const ks=document.createElement("span"); ks.className="ks"; ks.textContent=x.k; tx.appendChild(ks); }
     if(x.memo){ const mm=document.createElement("span"); mm.className="memo"; mm.textContent="撮り方："+x.memo; tx.appendChild(mm); }
     b.append(ck,tx); li.appendChild(b);
+    const mi = mihonFor(x);
+    if(mi){ const mb=document.createElement("button"); mb.type="button"; mb.className="mthumb"; mb.dataset.i=i;
+      const im=document.createElement("img"); im.src=mi; im.alt=""; im.loading="lazy";
+      mb.append(im, document.createTextNode("見本写真を見る")); li.appendChild(mb); }
     if(x.url){ const a=document.createElement("a"); a.className="mihon"; a.href=x.url; a.target="_blank"; a.rel="noopener"; a.textContent="見本写真を見る"; li.appendChild(a); }
     ul.appendChild(li);
   });
@@ -453,6 +470,7 @@ function drawOverlay(){
 function camLabel(){
   const has = shotList.length>0;
   $("camPrev").style.visibility = $("camNext").style.visibility = has ? "visible" : "hidden";
+  $("camMihon").hidden = !(has && mihonFor(shotList[cur]));
   const lbl=$("camLbl"); lbl.textContent = has ? `${shotList[cur].k?shotList[cur].k+"："+"":""}${shotList[cur].n}（${visible().indexOf(cur)+1}/${visible().length}）` : (board.biko || board.koji || "撮影");
   const sm=document.createElement("small"); sm.textContent = has ? ((shotList[cur].memo ? "撮り方："+shotList[cur].memo+"　" : "") + (done[cur] ? "撮影済み" : "未撮影")) : ""; lbl.appendChild(sm);
 }
@@ -549,6 +567,18 @@ $("save").addEventListener("click", async ()=>{
 });
 
 /* ---- ひな形 ---- */
+/* ---- 見本写真（mihon フォルダ）：「工種/撮影内容」→ ファイル名 ---- */
+const MIHON = {
+};
+function mihonFor(x){ if(!x) return ""; const f = MIHON[(x.k?x.k+"/":"")+x.n] || MIHON[x.n]; return f ? "mihon/"+f : ""; }
+function openMihon(i){
+  const x=shotList[i], src=mihonFor(x); if(!src) return;
+  $("mvImg").src=src; $("mvTitle").textContent=(x.k?x.k+"："+"":"")+x.n+" の見本"; $("mvMemo").textContent = x.memo ? "撮り方："+x.memo : "";
+  $("mv").hidden=false; $("mvClose").focus();
+}
+$("mvClose").addEventListener("click", ()=>{ $("mv").hidden=true; });
+$("shots").addEventListener("click", e=>{ const b=e.target.closest(".mthumb"); if(b){ e.stopPropagation(); openMihon(Number(b.dataset.i)); } }, true);
+$("camMihon").addEventListener("click", ()=>openMihon(cur));
 const TPL = {
   "解体":[
     "解体 / 解体前 ※解体する範囲全体が入るように引きで",
