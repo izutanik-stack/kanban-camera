@@ -127,13 +127,15 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
           <div><label for="sekou">施工者</label><input type="text" id="sekou" maxlength="30"></div>
         </div>
         <label for="biko">備考（撮影内容など）</label><textarea id="biko" maxlength="80"></textarea>
-        <label for="list">撮ってほしい写真のリスト（1行に1枚）</label>
-        <textarea id="list" rows="6" maxlength="2000" placeholder="着工前 全景 ※入口から全体が入るように&#10;解体 / 天井ボード撤去状況 ※天井全体を下から&#10;配管 / 給水管 接続状況 ※スケールを当てて近くで&#10;完成 全景"></textarea>
+        <div id="listArea">
+        <label>工事項目を選ぶ（複数選べます）</label>
         <div class="tpl" id="tpl">
-          <span>工事項目を選ぶ：</span>
-          <button type="button" data-t="解体">解体</button><button type="button" data-t="軽鉄">軽鉄</button><button type="button" data-t="塗装">塗装</button><button type="button" data-t="表装">表装</button>
+          <button type="button" data-t="解体" aria-pressed="false">解体</button><button type="button" data-t="軽鉄" aria-pressed="false">軽鉄</button><button type="button" data-t="塗装" aria-pressed="false">塗装</button><button type="button" data-t="表装" aria-pressed="false">表装</button>
         </div>
+        <label for="list">撮ってほしい写真のリスト（1行に1枚）</label>
+        <textarea id="list" rows="6" maxlength="2000" placeholder="上の工事項目を選ぶと、撮影リストが入ります。手で書き足すこともできます。"></textarea>
         <p class="hint">「工種 / 撮影内容」と書くと、黒板の工種も切り替わります。「※」のあとに撮り方のメモを書けます（黒板には入りません）。見本写真のリンク（https://〜）も※のあとに貼れます。</p>
+        </div>
         <label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="today" checked style="width:20px;height:20px"> 日付は撮影した日にする</label>
       </form>
       <button class="btn pri" id="mkLink" type="button">共有リンクを作る</button>
@@ -158,6 +160,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
         <div id="kfBox"><label>工事項目</label><div class="seg" id="kf"></div></div>
         <label>撮る写真を選ぶ</label>
         <p class="prog" id="prog"></p>
+        <p class="note" id="pickKind" hidden style="margin:6px 0 0">上の工事項目を選ぶと、撮る写真が出てきます。</p>
         <ul class="shots" id="shots"></ul>
       </div>
       <button class="btn pri" id="openCam" type="button" style="margin-top:16px">カメラで撮る</button>
@@ -226,7 +229,7 @@ let lastPhoto = null, outBlob = null;
 /* 黒板の位置：corner（四隅）か、x,y（左上の割合）。s は大きさ */
 const place = {corner:"bl", x:0, y:0, s:0.36};
 let aspect = 0.5;
-let filt = "", shotList = [], cur = -1, done = {}, boardKey = "", baseKosyu = "", baseBiko = "";
+let filt = null, shotList = [], cur = -1, done = {}, boardKey = "", baseKosyu = "", baseBiko = "";
 
 /* ---- 共有用：看板の内容を英数字だけの文字列にする（base32） ---- */
 const B32 = "abcdefghijklmnopqrstuvwxyz234567";
@@ -286,7 +289,10 @@ function renderShots(){
   $("shotBox").hidden = !shotList.length;
   if(!shotList.length) return;
   const kinds=[...new Set(shotList.map(x=>x.k).filter(Boolean))];
-  if(filt && !kinds.includes(filt)) filt="";
+  if(kinds.length<2) filt="";
+  else if(filt && !kinds.includes(filt)) filt=null;
+  const chosen = filt!==null;
+  $("shots").hidden = !chosen; $("pickKind").hidden = chosen;
   $("kfBox").hidden = kinds.length<2;
   const kf=$("kf"); kf.textContent="";
   ["", ...kinds].forEach(k=>{
@@ -296,6 +302,7 @@ function renderShots(){
   });
   const ul=$("shots"); ul.textContent="";
   shotList.forEach((x,i)=>{
+    if(!chosen) return;
     if(filt && x.k!==filt) return;
     const li=document.createElement("li"); if(done[i]) li.className="done";
     const b=document.createElement("button"); b.type="button"; b.dataset.i=i; b.setAttribute("aria-pressed", String(i===cur));
@@ -315,15 +322,21 @@ function renderShots(){
   $("prog").textContent = `${shotList.length}枚中 ${n}枚 撮影済み` + (n>=shotList.length?"。全部撮れました。LINEで送ってください。":"");
 }
 function visible(){ return shotList.map((x,i)=>i).filter(i=>!filt||shotList[i].k===filt); }
+function camReady(){
+  const need = shotList.length>0 && cur<0;
+  $("openCam").disabled = need;
+  $("openCam").textContent = need ? (filt===null ? "工事項目を選んでください" : "撮る写真を選んでください") : "カメラで撮る";
+}
 $("kf").addEventListener("click", e=>{
   const b=e.target.closest("button"); if(!b) return;
-  filt=b.dataset.k; const v=visible();
-  const nx=v.find(i=>!done[i]); pickShot(nx!==undefined?nx:v[0]);
+  filt=b.dataset.k;
+  if(cur>=0 && filt && shotList[cur].k!==filt){ cur=-1; board.kosyu=baseKosyu; board.biko=baseBiko; fillForm(); drawPreview(); measure(); }
+  renderShots(); camReady();
 });
 function pickShot(i){
   cur=i; const x=shotList[i];
   board.kosyu = x.k || baseKosyu; board.biko = x.n;
-  fillForm(); drawPreview(); measure(); renderShots(); lastPhoto=null;
+  fillForm(); drawPreview(); measure(); renderShots(); camReady(); lastPhoto=null;
   $("result").style.display="none";
 }
 
@@ -654,13 +667,13 @@ function showShooter(fromLink){
   $("maker").hidden=true; $("shooter").hidden=false; $("modeTag").textContent="写真を撮る";
   $("shootTitle").textContent = board.koji ? board.koji : "看板入りで写真を撮る";
   $("backMaker").hidden = fromLink; moveEditor(true);
-  $("list").hidden=true; $("tpl").hidden=true; $("list").previousElementSibling.hidden=true; $("tpl").nextElementSibling.hidden=true;
+  $("listArea").hidden=true;
   baseKosyu = board.kosyu; baseBiko = board.biko;
   boardKey = enc(compact()).slice(0,60); loadDone(); cur=-1; renderShots();
-  if(shotList.length){ const first=shotList.findIndex((x,i)=>!done[i]); pickShot(first>=0?first:0); }
+  filt=null; renderShots(); camReady();
 }
 function showMaker(){
-  $("list").hidden=false; $("tpl").hidden=false; $("list").previousElementSibling.hidden=false; $("tpl").nextElementSibling.hidden=false;
+  $("listArea").hidden=false;
   if(shotList.length){ board.kosyu=baseKosyu; board.biko=baseBiko; fillForm(); drawPreview(); }
   cur=-1;
   $("maker").hidden=false; $("shooter").hidden=true; $("modeTag").textContent="看板を作る"; moveEditor(false);
@@ -677,7 +690,7 @@ async function route(){
 }
 fillForm(); drawPreview();
 route().then(ok=>{ if(ok) return;
-  try{ const s=JSON.parse(localStorage.getItem("kanban-draft")||"null"); if(s&&typeof s==="object") board=Object.assign(board,s); }catch(e){}
+  try{ const s=JSON.parse(localStorage.getItem("kanban-draft")||"null"); if(s&&typeof s==="object"){ board=Object.assign(board,s); board.list=""; } }catch(e){}
   fillForm(); readForm(); syncTpl();
 });
 window.addEventListener("hashchange", route);
