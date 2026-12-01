@@ -90,10 +90,15 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 #camtip{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:rgba(0,0,0,.6);padding:6px 12px;border-radius:99px;font-size:14px;white-space:nowrap;pointer-events:none}
 #cambar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px max(14px,env(safe-area-inset-bottom));background:rgba(0,0,0,.6)}
 #cambar .grp{display:flex;gap:8px}
-#mv{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.92);color:#fff;display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+#mv{position:fixed;inset:0;z-index:70;background:#000;color:#fff;display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
 #mv .mvhead{display:flex;align-items:center;gap:10px}
 #mv .mvhead b{flex:1;font-size:17px}
 #mv img{flex:1;min-height:0;width:100%;object-fit:contain;margin:10px 0}
+#mv .mvbar{height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin-top:10px;overflow:hidden}
+#mvCount{display:block;height:100%;width:0;background:var(--yel)}
+#mv.auto #mvCount{animation:mvc 3s linear forwards}
+@keyframes mvc{from{width:100%}to{width:0}}
+#mv:not(.auto) .mvbar{display:none}
 #mv p{margin:0;font-size:15px;color:#f5c400;text-align:center}
 .shots .mthumb{display:flex;align-items:center;gap:10px;margin:6px 0 0 46px;padding:4px 12px 4px 4px;min-height:52px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
 .shots .mthumb img{width:72px;height:48px;object-fit:cover;border-radius:6px;display:block}
@@ -236,6 +241,7 @@ body.worker main{grid-template-columns:minmax(0,1fr);max-width:720px}
   <div class="mvhead"><b id="mvTitle"></b><button class="cbtn" id="mvClose" type="button">閉じる</button></div>
   <img id="mvImg" alt="見本写真">
   <p id="mvMemo"></p>
+  <div class="mvbar"><span id="mvCount"></span></div>
 </div>
 <div id="camui" hidden>
   <div id="camtop">
@@ -540,11 +546,12 @@ async function openCam(){
   vid.srcObject = stream; $("camui").hidden=false; document.body.style.overflow="hidden";
   $("camtip").hidden=false; setTimeout(()=>{ $("camtip").hidden=true; }, 3500);
   camLabel(); measure();
+  if(cur>=0) openMihon(cur, true);
   vid.onloadedmetadata = ()=>{ vid.play().catch(()=>{}); layout(); };
   layout();
 }
 function closeCam(){
-  $("rv").hidden=true;
+  $("rv").hidden=true; closeMihon();
   if(stream){ for(const t of stream.getTracks()) t.stop(); } stream=null; vid.srcObject=null;
   $("camui").hidden=true; document.body.style.overflow="";
 }
@@ -572,7 +579,7 @@ function camLabel(){
   const lbl=$("camLbl"); lbl.textContent = has ? `${[shotList[cur].k, shotList[cur].r].filter(Boolean).join(" ")}　${shotList[cur].n}（${visible().indexOf(cur)+1}/${visible().length}）` : (board.naiyo || board.koji || "撮影");
   const sm=document.createElement("small"); sm.textContent = has ? ((shotList[cur].memo ? "撮り方："+shotList[cur].memo+"　" : "") + (done[cur] ? "撮影済み" : "未撮影")) : ""; lbl.appendChild(sm);
 }
-function stepShot(d){ if(!shotList.length) return; const v=visible(); if(!v.length) return; const p=Math.max(0,v.indexOf(cur)); const n=v[(p+d+v.length)%v.length]; pickShot(n); measure(); camLabel(); drawOverlay(); }
+function stepShot(d){ if(!shotList.length) return; const v=visible(); if(!v.length) return; const p=Math.max(0,v.indexOf(cur)); const n=v[(p+d+v.length)%v.length]; pickShot(n); measure(); camLabel(); drawOverlay(); openMihon(n, true); }
 function fixToXY(){
   if(!place.corner) return;
   const r = rectFor(stageW, stageH); place.x=r.fx/stageW; place.y=r.fy/stageH; place.corner=null;
@@ -702,12 +709,17 @@ $("save").addEventListener("click", async ()=>{
 const MIHON = {
 };
 function mihonFor(x){ if(!x) return ""; const f = MIHON[(x.k?x.k+"/":"")+x.n] || MIHON[x.n]; return f ? "mihon/"+f : ""; }
-function openMihon(i){
+let mvTimer=0;
+function closeMihon(){ clearTimeout(mvTimer); $("mv").hidden=true; $("mv").classList.remove("auto"); }
+function openMihon(i, auto){
   const x=shotList[i], src=mihonFor(x); if(!src) return;
+  clearTimeout(mvTimer); const mv=$("mv"); mv.classList.remove("auto");
+  if(auto){ void mv.offsetWidth; mv.classList.add("auto"); mvTimer=setTimeout(closeMihon, 3000); }
   $("mvImg").src=src; $("mvTitle").textContent=[x.k,x.n].filter(Boolean).join("：")+" の見本"; $("mvMemo").textContent = x.memo ? "撮り方："+x.memo : "";
   $("mv").hidden=false; $("mvClose").focus();
 }
-$("mvClose").addEventListener("click", ()=>{ $("mv").hidden=true; });
+$("mvClose").addEventListener("click", closeMihon);
+$("mv").addEventListener("click", e=>{ if(e.target.id!=="mvClose") closeMihon(); });
 $("shots").addEventListener("click", e=>{ const b=e.target.closest(".mthumb"); if(b){ e.stopPropagation(); openMihon(Number(b.dataset.i)); } }, true);
 $("camMihon").addEventListener("click", ()=>openMihon(cur));
 /* ---- 工事種類のひな形（写真名称と撮り方メモ） ---- */
